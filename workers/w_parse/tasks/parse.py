@@ -1,5 +1,5 @@
 import dramatiq
-from data_pipeline.parse import ParseData
+from data_pipeline.parse.parse import ParseData
 from exchange.routing import route_to_normalize
 from exchange import QueueNames
 

@@ -188,7 +188,10 @@ googleapis-common-protos==1.70.0
     #   google-api-core
     #   grpcio-status
 greenlet==3.2.4
-    # via gevent
+    # via
+    #   -r requirements.txt
+    #   gevent
+    #   playwright
 grpcio==1.75.1
     # via
     #   -r requirements.txt
@@ -310,6 +313,8 @@ pipdeptree==2.29.0
     # via -r dev-requirements.in
 platformdirs==4.5.0
     # via black
+playwright==1.55.0
+    # via -r requirements.txt
 pluggy==1.6.0
     # via pytest
 prometheus-client==0.23.1
@@ -367,6 +372,10 @@ pydantic-core==2.27.2
     #   pydantic
 pydantic-settings==2.8.1
     # via -r requirements.txt
+pyee==13.0.0
+    # via
+    #   -r requirements.txt
+    #   playwright
 pyflakes==3.4.0
     # via flake8
 pygments==2.19.2
@@ -520,6 +529,7 @@ typing-extensions==4.15.0
     #   opentelemetry-api
     #   pydantic
     #   pydantic-core
+    #   pyee
     #   pyright
     #   starlette
     #   typer
