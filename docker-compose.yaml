@@ -1,0 +1,152 @@
+version: '3.8'
+
+services:
+  # Message broker - Single RabbitMQ instance handling all queues
+  rabbitmq:
+    image: rabbitmq:3-management
+    ports:
+      - "5672:5672"   # AMQP protocol
+      - "15672:15672" # Management interface
+    environment:
+      - RABBITMQ_DEFAULT_USER=distum
+      - RABBITMQ_DEFAULT_PASS=distum_pass
+      - RABBITMQ_DEFAULT_VHOST=distum
+      - RABBITMQ_CONFIG_FILE=/etc/rabbitmq/rabbitmq
+      - RABBITMQ_ERLANG_COOKIE=SWQOKODSQALRPCLNMEQG
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "check_virtual_hosts"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+      - ./rabbitmq.conf:/etc/rabbitmq/rabbitmq.conf:ro
+    networks:
+      - distum_net
+
+  # Ingest Worker
+  w_ingest:
+    build:
+      context: .
+      dockerfile: dockerfile
+      target: worker
+      args:
+        WORKER_NAME: w_ingest
+        WORKER_RELEASE_VERSION: v0.0.1
+    command: ["sh", "./workers/w_ingest/start.sh"]
+    environment:
+      - ENV_NAME=prod
+      - W_INGEST_BROKER_URL=amqp://distum:distum_pass@rabbitmq:5672/distum
+      - W_INGEST_QUEUE_NAME=ingest_queue
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - distum_net
+
+  # Embed Worker
+  w_embed:
+    build:
+      context: .
+      dockerfile: dockerfile
+      target: worker
+      args:
+        WORKER_NAME: w_embed
+        WORKER_RELEASE_VERSION: v0.0.1
+    command: ["sh", "./workers/w_embed/start.sh"]
+    environment:
+      - ENV_NAME=prod
+      - W_EMBED_BROKER_URL=amqp://distum:distum_pass@rabbitmq:5672/distum
+      - W_EMBED_QUEUE_NAME=embed_queue
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - distum_net
+
+  # Normalize Worker
+  w_normalize:
+    build:
+      context: .
+      dockerfile: dockerfile
+      target: worker
+      args:
+        WORKER_NAME: w_normalize
+        WORKER_RELEASE_VERSION: v0.0.1
+    command: ["sh", "./workers/w_normalize/start.sh"]
+    environment:
+      - ENV_NAME=prod
+      - W_NORMALIZE_BROKER_URL=amqp://distum:distum_pass@rabbitmq:5672/distum
+      - W_NORMALIZE_QUEUE_NAME=normalize_queue
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - distum_net
+
+  # Parse Worker
+  w_parse:
+    build:
+      context: .
+      dockerfile: dockerfile
+      target: worker
+      args:
+        WORKER_NAME: w_parse
+        WORKER_RELEASE_VERSION: v0.0.1
+    command: ["sh", "./workers/w_parse/start.sh"]
+    environment:
+      - ENV_NAME=prod
+      - W_PARSE_BROKER_URL=amqp://distum:distum_pass@rabbitmq:5672/distum
+      - W_PARSE_QUEUE_NAME=parse_queue
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - distum_net
+
+  # Score Worker
+  w_score:
+    build:
+      context: .
+      dockerfile: dockerfile
+      target: worker
+      args:
+        WORKER_NAME: w_score
+        WORKER_RELEASE_VERSION: v0.0.1
+    command: ["sh", "./workers/w_score/start.sh"]
+    environment:
+      - ENV_NAME=prod
+      - W_SCORE_BROKER_URL=amqp://distum:distum_pass@rabbitmq:5672/distum
+      - W_SCORE_QUEUE_NAME=score_queue
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - distum_net
+
+  # API Service
+  api:
+    build:
+      context: .
+      dockerfile: dockerfile
+      target: api
+    command: ["sh", "./api/start.sh"]
+    ports:
+      - "8000:80"  # Map container port 80 to host port 8000
+    environment:
+      - ENV_TYPE=prod
+      - API_PORT=80
+      - API_RELEASE_VERSION=v0.0.1
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - distum_net
+
+networks:
+  distum_net:
+    driver: bridge
+
+volumes:
+  rabbitmq_data:

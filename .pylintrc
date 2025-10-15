@@ -1,0 +1,5 @@
+[MASTER]
+extension-pkg-whitelist=pydantic
+
+[MAIN]
+max-line-length=120

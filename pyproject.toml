@@ -1,0 +1,47 @@
+[build-system]
+requires = ["setuptools"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "distum"
+version = "0.0.1"
+readme = "README.md"
+requires-python = "~=3.11.11"
+dependencies = [
+    "aiohttp~=3.12.14",
+    "boto3~=1.40.16",
+    "certifi~=2025.1.31",
+    "ddtrace~=3.9.1",
+    "dramatiq~=1.17.1",
+    "Faker~=21.0.1",
+    "fastapi~=0.116.1",
+    "firebase_admin~=6.0.1",
+    "motor~=3.7.1",
+    "numpy<2",                   # Needed for pandas < 2.1.4
+    "openpyxl~=3.1.5",
+    "pandas~=2.2.3",
+    "pydantic~=2.10.6",
+    "pydantic_settings~=2.8.1",
+    "python-dotenv~=0.21.0",
+    "PyYAML~=6.0.2",
+    "slack_sdk~=3.27.1",
+    "typer~=0.9.0",
+    "typing_extensions~=4.12.2",
+]
+
+[project.optional-dependencies]
+test = ["pytest~=7.4.4", "moto~=4.2.14"]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["workers.*", "data_pipeline.*"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+
+[tool.black]
+line-length = 119
+
+[tool.isort]
+profile = "black"
+line_length = 119
