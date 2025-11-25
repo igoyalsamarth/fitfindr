@@ -22,7 +22,7 @@ class BrowserDriver:
 
     async def __aenter__(self):
         self.playwright = await async_playwright().start()
-        self.browser = await self.playwright.chromium.launch(headless=True)
+        self.browser = await self.playwright.chromium.launch(headless=False)
         return self
 
     async def __aexit__(self, exc_type, exc_val, exc_tb):

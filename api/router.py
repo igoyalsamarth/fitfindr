@@ -21,10 +21,8 @@ async def trigger(request: TriggerRequest):
         dict: Status of the message submission
     """
     try:
-        print(request.message)
         print("Sending message to parse worker")
         route_to_parse(request.message)
-        print("Message sent to parse worker")
         return {"status": "success", "message": "Message sent to processing pipeline", "data": request.message}
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Failed to send message to pipeline: {str(e)}")

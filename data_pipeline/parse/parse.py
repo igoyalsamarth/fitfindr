@@ -3,18 +3,19 @@ import logging
 from importlib import import_module
 from data_pipeline.parse.model.amazon_model import AmazonSearchResult, AmazonProductData, AmazonProducts
 from data_pipeline.parse.model.myntra_model import MyntraProductData
-from data_pipeline.parse.model.models import BrowserDriver, ScraperFunction, SCRAPING_PROVIDERS
+from data_pipeline.parse.model.models import BrowserDriver
 
 
 class ParseData:
     def __init__(self):
-        self.myntra_scraper = self._load_scraper(SCRAPING_PROVIDERS.MYNTRA_PRODUCT)
-        self.amazon_search = self._load_scraper(SCRAPING_PROVIDERS.AMAZON_LOP)
-        self.amazon_product = self._load_scraper(SCRAPING_PROVIDERS.AMAZON_PRODUCT)
+        # Load all scrapers directly
+        myntra_module = import_module("data_pipeline.parse.myntra_product")
+        amazon_lop_module = import_module("data_pipeline.parse.amazon_lop")
+        amazon_product_module = import_module("data_pipeline.parse.amazon_product")
 
-    def _load_scraper(self, module_name: SCRAPING_PROVIDERS) -> ScraperFunction:
-        module = import_module(f"data_pipeline.parse.{module_name}")
-        return getattr(module, "scrape")
+        self.myntra_scraper = myntra_module.scrape
+        self.amazon_search = amazon_lop_module.scrape
+        self.amazon_product = amazon_product_module.scrape
 
     async def parse(self, starting_url: str) -> Dict[str, Any]:
         try:

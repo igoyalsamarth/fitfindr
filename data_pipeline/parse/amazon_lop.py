@@ -1,53 +1,78 @@
 from playwright.async_api import Page
 from typing import Dict, Any, List
-from .parse import ScrapingConfig
+import re
+import logging
+from urllib.parse import quote_plus
+from data_pipeline.parse.model.amazon_model import AmazonSearchResult
 
-config = ScrapingConfig(wait_for=".s-result-list", url_pattern="https://www.amazon.in/s?k={query}", timeout=30000)
 
+async def scrape(page: Page, url: str | List[str], **kwargs) -> Dict[str, Any]:
+    """Scrape search results from Amazon and return top 5 non-sponsored product URLs."""
+    # Navigate to search URL if provided
+    if isinstance(url, list):
+        # Construct search query from list of terms
+        search_query = " ".join(url)
+        search_url = f"https://www.amazon.in/s?k={quote_plus(search_query)}"
+    else:
+        search_url = url
 
-async def scrape(page: Page, **kwargs) -> Dict[str, Any]:
-    """Scrape search results from Amazon."""
-    await page.wait_for_selector(config.wait_for, timeout=config.timeout)
+    # Navigate to the search page
+    await page.goto(search_url, wait_until="domcontentloaded", timeout=30000)
+
+    # Wait for search results to load
+    await page.wait_for_selector('[data-component-type="s-search-result"]', timeout=30000)
 
     # Get all product cards
-    products = []
-    cards = await page.query_selector_all('[data-component-type="s-search-result"]')
+    cards = await page.query_selector_all('div[data-component-type="s-search-result"][role="listitem"]')
 
-    # Get only first 5 products
-    for card in cards[:5]:
+    product_urls = []
+
+    for card in cards:
         try:
-            # Get product link and title
-            title_elem = await card.query_selector("h2 .a-link-normal")
-            title = await title_elem.text_content() if title_elem else ""
-            url = await title_elem.get_attribute("href") if title_elem else ""
+            # Check if this is a sponsored product
+            sponsored_label = await card.query_selector(".puis-sponsored-label-text")
+            if sponsored_label:
+                # Skip sponsored products
+                continue
 
-            # Get price
-            price_elem = await card.query_selector(".a-price .a-offscreen")
-            price = await price_elem.text_content() if price_elem else None
+            # Get product link
+            link_elem = await card.query_selector('a.a-link-normal[href*="/dp/"]')
+            if not link_elem:
+                continue
 
-            # Get rating if available
-            rating_elem = await card.query_selector(".a-icon-star-small")
-            rating = await rating_elem.text_content() if rating_elem else None
+            href = await link_elem.get_attribute("href")
+            if not href:
+                continue
 
-            if title and url:
-                products.append(
-                    {
-                        "title": title.strip(),
-                        "price": price.strip() if price else None,
-                        "url": f"https://www.amazon.in{url}" if url.startswith("/") else url,
-                        "website": "amazon",
-                        "additional_data": {"rating": rating.strip() if rating else None},
-                    }
-                )
+            # Extract the product URL and ensure it's absolute
+            base_url = "https://www.amazon.in"
+            full_url = href if href.startswith("http") else f"{base_url}{href}"
+
+            # Extract URL up to /dp/{productId}/
+            match = re.search(r"(.*\/dp\/[A-Z0-9]+)\/", full_url)
+            if match:
+                product_url = f"{match.group(1)}/"
+            else:
+                product_url = full_url
+
+            if product_url and product_url not in product_urls:
+                product_urls.append(product_url)
+
+                # Only collect top 5 non-sponsored products
+                if len(product_urls) >= 5:
+                    break
+
         except Exception as e:
+            # Continue processing other products if one fails
+            logging.debug(f"Error processing product card: {e}")
             continue
 
-    # Get total results count if available
-    total_results = 0
+    # Validate data before returning
+    result_data = {"source_url": product_urls}
     try:
-        results_text = await page.locator(".s-result-count").text_content()
-        total_results = int(results_text.split(" ")[0].replace(",", ""))
-    except:
-        pass
-
-    return {"products": products, "total_results": total_results, "page": 1, "source_url": page.url}
+        validated_result = AmazonSearchResult(**result_data)
+        return validated_result.model_dump()
+    except Exception as e:
+        logging.error(f"Data validation failed for Amazon search results: {e}")
+        logging.error(f"Data: {result_data}")
+        raise ValueError(f"Invalid data structure for AmazonSearchResult: {e}") from e

@@ -1,12 +1,12 @@
-from typing import List
-from pydantic import BaseModel
+from typing import List, Optional
+from pydantic import BaseModel, Field
 
 
 class ProductDetails(BaseModel):
-    styleId: str
-    countryOfOrigin: str
-    genericName: str
-    manufacturer: str
+    styleId: str = Field(default="")
+    countryOfOrigin: str = Field(default="")
+    genericName: str = Field(default="")
+    manufacturer: str = Field(default="")
 
 
 class Specifications(BaseModel):
